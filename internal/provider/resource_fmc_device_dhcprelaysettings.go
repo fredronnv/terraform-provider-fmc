@@ -416,9 +416,90 @@ func (d *DeviceDHCPRelaySettings) fromBody(res gjson.Result) {
 		d.IPv6TimeoutInSec = types.Int64Null()
 	}
 
-	// Intentionally do not overwrite d.DHCPRelayAgent or d.DHCPRelayServers.
-	// FMC read responses are not reliable enough for these nested collections,
-	// and clearing them from state causes "element has vanished" errors.
+	agentVals := make([]attr.Value, 0)
+	for _, item := range res.Get("dhcpRelayAgent").Array() {
+		attrs := map[string]attr.Value{
+			"enable_dhcp_ipv4_relay": types.BoolValue(item.Get("enableDHCPIPv4Relay").Bool()),
+			"enable_dhcp_ipv6_relay": types.BoolValue(item.Get("enableDHCPIPv6Relay").Bool()),
+			"set_route":              types.BoolValue(item.Get("setRoute").Bool()),
+			"interface_id":           types.StringNull(),
+			"interface_name":         types.StringNull(),
+			"interface_type":         types.StringNull(),
+		}
+
+		if v := item.Get("interface.id"); v.Exists() && v.String() != "" {
+			attrs["interface_id"] = types.StringValue(v.String())
+		}
+		if v := item.Get("interface.name"); v.Exists() && v.String() != "" {
+			attrs["interface_name"] = types.StringValue(v.String())
+		}
+		if v := item.Get("interface.type"); v.Exists() && v.String() != "" {
+			attrs["interface_type"] = types.StringValue(v.String())
+		}
+
+		agentVals = append(agentVals, types.ObjectValueMust(
+			dhcpRelayAgentObjectType().AttrTypes,
+			attrs,
+		))
+	}
+	d.DHCPRelayAgent = types.ListValueMust(dhcpRelayAgentObjectType(), agentVals)
+
+	serverVals := make([]attr.Value, 0)
+	for _, item := range res.Get("dhcpRelayServers").Array() {
+		clientsideVals := make([]attr.Value, 0)
+		for _, cs := range item.Get("clientsideInterfaces").Array() {
+			csAttrs := map[string]attr.Value{
+				"id":   types.StringNull(),
+				"name": types.StringNull(),
+				"type": types.StringNull(),
+			}
+
+			if v := cs.Get("id"); v.Exists() && v.String() != "" {
+				csAttrs["id"] = types.StringValue(v.String())
+			}
+			if v := cs.Get("name"); v.Exists() && v.String() != "" {
+				csAttrs["name"] = types.StringValue(v.String())
+			}
+			if v := cs.Get("type"); v.Exists() && v.String() != "" {
+				csAttrs["type"] = types.StringValue(v.String())
+			}
+
+			clientsideVals = append(clientsideVals, types.ObjectValueMust(
+				dhcpRelayServerClientsideObjectType().AttrTypes,
+				csAttrs,
+			))
+		}
+
+		serverAttrs := map[string]attr.Value{
+			"server_id":      types.StringNull(),
+			"interface_id":   types.StringNull(),
+			"interface_name": types.StringNull(),
+			"interface_type": types.StringNull(),
+			"clientside_interfaces": types.ListValueMust(
+				dhcpRelayServerClientsideObjectType(),
+				clientsideVals,
+			),
+		}
+
+		if v := item.Get("server.id"); v.Exists() && v.String() != "" {
+			serverAttrs["server_id"] = types.StringValue(v.String())
+		}
+		if v := item.Get("interface.id"); v.Exists() && v.String() != "" {
+			serverAttrs["interface_id"] = types.StringValue(v.String())
+		}
+		if v := item.Get("interface.name"); v.Exists() && v.String() != "" {
+			serverAttrs["interface_name"] = types.StringValue(v.String())
+		}
+		if v := item.Get("interface.type"); v.Exists() && v.String() != "" {
+			serverAttrs["interface_type"] = types.StringValue(v.String())
+		}
+
+		serverVals = append(serverVals, types.ObjectValueMust(
+			dhcpRelayServerObjectType().AttrTypes,
+			serverAttrs,
+		))
+	}
+	d.DHCPRelayServers = types.ListValueMust(dhcpRelayServerObjectType(), serverVals)
 }
 
 func (d DeviceDHCPRelaySettings) toBodyDelete() string {
