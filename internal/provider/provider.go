@@ -366,6 +366,7 @@ func (p *FmcProvider) Resources(ctx context.Context) []func() resource.Resource 
 		NewDeviceVNIInterfaceResource,
 		NewDeviceVRFResource,
 		NewDeviceVTEPPolicyResource,
+		NewDeviceDHCPRelaySettingsResource,
 		NewDNSServerGroupResource,
 		NewDNSServerGroupsResource,
 		NewDynamicAccessPolicyResource,
